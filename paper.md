@@ -28,7 +28,7 @@ Michaël Perreault, ORCID 0009-0003-0017-7658, Independent researcher.
 
 **Keywords.** Dirac operator, graphene quantum dot, MIT bag model, infinite-mass boundary condition, Berezin-Li-Yau inequality, Riesz means, Weyl law, Epstein zeta function, interval arithmetic.
 
-*Version 1.0, 2026-12-25. This work is licensed under CC BY 4.0; the accompanying code is MIT-licensed.*
+*Version 1.0.1, 2026-12-25. DOI: [10.5281/zenodo.25641765](https://doi.org/10.5281/zenodo.25641765). CC BY 4.0; the accompanying code is MIT-licensed.*
 
 # Introduction {#sec.intro}
 
@@ -712,7 +712,7 @@ For the two-dimensional infinite-mass Dirac operator, the validity of Berezin-ty
 
 # Code and data {#sec.code .unnumbered}
 
-The code and data are archived at https://github.com/mik-tf/graphene-2d-mit-bag-dirac; the archived DOI is added in version 1.0.1.
+The code and data are archived at https://github.com/mik-tf/graphene-2d-mit-bag-dirac (DOI: 10.5281/zenodo.25641765).
 
 All verification programs and outputs are archived in `code/` and `lean/` alongside this manuscript: `code/cert_graphene_mitbag.c` (strict zero-libm C99 interval certificate), `code/crosscheck.py` (40-digit `mpmath` cross-check), `code/run_all.sh` (end-to-end reproduction script verifying `-O0 == -O2` byte-identity and assembly cleanliness), `code/SHA256SUMS` (digests of all certificate outputs), `figures/make_figures.py` (figure generator), and `lean/GrapheneDirac/Core.lean` (standalone Lean 4.36.0 formalization).
 

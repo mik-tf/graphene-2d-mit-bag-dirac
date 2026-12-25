@@ -2,7 +2,9 @@
 
 Michaël Perreault (ORCID 0009-0003-0017-7658), Independent researcher
 
-Version 1.0, 2026-12-25.
+Version 1.0.1, 2026-12-25.
+
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25641765.svg)](https://doi.org/10.5281/zenodo.25641765)
 
 Universal quadratic and relativistic energy Berezin-Li-Yau inequalities for the massive two-dimensional infinite-mass Dirac operator on the unit disk, contrasted with the topological breakdown of Berezin-type inequalities on flat cylinders and smooth bounded planar annuli.
 
@@ -36,7 +38,7 @@ sha256sum -c code/SHA256SUMS
 
 ## Cite as
 
-Michaël Perreault, *Riesz means of the two-dimensional infinite-mass Dirac operator on massive disks, cylinders, and annuli*, version 1.0, https://github.com/mik-tf/graphene-2d-mit-bag-dirac (DOI to be added).
+Michaël Perreault, *Riesz means of the two-dimensional infinite-mass Dirac operator on massive disks, cylinders, and annuli*, version 1.0.1, https://github.com/mik-tf/graphene-2d-mit-bag-dirac (DOI: [10.5281/zenodo.25641765](https://doi.org/10.5281/zenodo.25641765)).
 
 ## Licenses
 

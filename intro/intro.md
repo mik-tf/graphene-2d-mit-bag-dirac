@@ -27,7 +27,7 @@ Michaël Perreault, ORCID 0009-0003-0017-7658, Independent researcher.
 
 **Keywords.** Graphene quantum dots, Dirac operator, MIT bag model, Berezin-Li-Yau inequality, Riesz means, topology.
 
-*Version 1.0, 2026-12-25. This work is licensed under CC BY 4.0; the accompanying code is MIT-licensed.*
+*Version 1.0.1, 2026-12-25. DOI: [10.5281/zenodo.25641765](https://doi.org/10.5281/zenodo.25641765). CC BY 4.0; the accompanying code is MIT-licensed.*
 
 # Drums, graphene flakes, and Weyl averages {#sec.intro}
 

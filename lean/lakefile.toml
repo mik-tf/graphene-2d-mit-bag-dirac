@@ -1,0 +1,5 @@
+name = "GrapheneDirac"
+defaultTargets = ["GrapheneDirac"]
+
+[[lean_lib]]
+name = "GrapheneDirac"

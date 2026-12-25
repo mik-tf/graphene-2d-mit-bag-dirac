@@ -1,0 +1,35 @@
+Residual-Risk Audit Receipt (2026-12-25)
+Paper: Riesz means of the two-dimensional infinite-mass Dirac operator on massive disks, cylinders, and annuli
+Paper ID: graphene-2d-mit-bag-dirac-paper
+
+Upgrade 1 - Outward-rounded printing and 50-digit numerical audit
+- Audited every printf in code/cert_graphene_mitbag.c against exact IEEE-754 binary64 hex readback (%a) and independently checked every numerical bound in paper.md at 50 digits.
+- Findings in original code/paper:
+  1. printf("%.6f") / printf("%.5f") / printf("%.4f") / printf("%.9e") under round-to-nearest produced 16 inward-rounded decimal bounds in code/out/cert_graphene_mitbag_O2.txt, 13 of which appeared in paper.md (Table 1 rows [3000, 5500], [7500, 11000], [11000, inf); Section 3.2 tail bound; Section 4.2 g_r bounds; Table 2 rows rho in {0.85, 0.70, 0.30, 0.10}).
+  2. In PART2A, r_hi = 0.852522 in binary64 equals 0.85252200000000000202 > 0.852522, so evaluating E(r_hi) < 0 proved alpha_* < 2*r_hi = 1.70504400000000000404 rather than alpha_* < 1.705044 strictly.
+  3. In the proof of Lemma 2(a) (lem.r2) in paper.md, the intermediate lower bound 17*sqrt(5)/(6*sqrt(8)) = 2.2399466759... was written as > 2.24 (inward-rounded; the true value is < 2.24, while 5/8*(2.239 - 1.16) = 0.674375 > 0.67 > 1/2 still holds).
+- Fixes applied:
+  1. Replaced float-formatting printf calls for certified bounds in code/cert_graphene_mitbag.c with outward-widened integer-scaled formatters fmt_lo() / fmt_hi() (floor_scaled / ceil_scaled using dn/up, zero libm, zero glibc float rounding).
+  2. Evaluated PART2A upper bracket at r_hi = dn(0.852522) < 0.852522 strictly (giving 2*r_hi = 0x1.b47dc37a3db3ap+0 < 1.705044 strictly) and widened PART2B r_iv to [dn(0.852515), up(0.852522)].
+  3. Updated Lemma 2(a) (> 2.24 -> > 2.239), Table 1, Section 3.2, Section 4.2, and Table 2 in paper.md to match the outward-rounded bounds; regenerated code/out/* via code/run_all.sh (-O0 == -O2 byte-identical, 0 FMA, 0 hwsqrt, 0 x87, 0 libm, crosscheck PASS, Lean 4 build + leanchecker exit 0) and rebuilt graphene-2d-mit-bag-dirac.pdf (28 pages, 0 errors, 0 overfull lines).
+- Post-fix verification: 0 inward-rounded decimal bounds across all printed values in code/out/cert_graphene_mitbag_O2.txt and paper.md; all closed-form thresholds (rho_sq = 0.91519984..., rho_1 = 0.97777307..., 2*sqrt(3)/pi = 1.10265779..., linear limit = 1.02518560..., r_* = 0.8525185957..., alpha_* = 1.7050371914...) verified at 50 digits.
+
+Upgrade 2 - Paired sabotage controls
+- Added built-in paired control mode (arg 10) and four surgical sabotage modes (args 1..4) to code/cert_graphene_mitbag.c at identical parameters:
+  - Control (arg 10: Part 1c + Part 2 + Part 3): PASS (exit 0, CONTROL_PASS).
+  - Sabotage 1 (shift Part 1c tail +0.01): FAIL at "FAIL: part1c tail >= 0" (exit 1).
+  - Sabotage 2 (collapse Part 2a cylinder bracket r_hi = r_lo): FAIL at "FAIL: part2a r_star bracket" (exit 1).
+  - Sabotage 3 (extend Part 2b negative check to u = 1.80 past sign change u_0): FAIL at "FAIL: g_r not < 0 on [0.05, 1.50]" (exit 1).
+  - Sabotage 4 (inflate Part 3 annulus W_1 by 5% at rho = 0.85): FAIL at "FAIL: part3 annulus R1 <= W1 or R1sq <= W1sq" (exit 1).
+- All 4 sabotage modes have verified passing controls at exact same parameters and reject surgically at their named gates.
+
+Upgrade 3 - Adversarial boundary-hypothesis scan (1,384 points, 30-50 digit mpmath)
+- Proposition 1, Lemmas 1-4, and Theorems 1-3 scanned at 1,384 boundary points:
+  - Lemma 3 (lem.phase): phase-shift addition identity and closed-form integral across x in [1e-6, 1e4], kappa/x in [1e-8, 1 - 1e-6], m in [0, 1e6];
+  - Lemma 2(a) (lem.r2): ODE comparison barrier across 200 log-spaced z in [1e-8, 1e4];
+  - Proposition 1 and Theorem 1 (thm.disk): masses m in {0, 1e-9, 1e-5, 1e-2, 0.5, 2, 20, 200}, scaling radii R in {1e-3, 1, 1e3}, gamma in {1, 1 + 1e-5, 2.5}, Lambda -> m+, Dirichlet comparison and Legendre bounds;
+  - Theorem 2 (thm.cyl): E(r) monotonicity across r -> 0+, r_* +- 1e-12, r -> 5; heat-trace F(r, s) < 0 for r >= r_* and > 0 for r < r_* at small s; cylinder roots kappa_j(m) across W in [1e-3, 1e3], m in [1e-8, 1e3];
+  - Theorem 3 (thm.ann): centrifugal bound across rho in [1e-5, 0.9999] and thin-annulus single-band excess across 50 points each in (rho_sq, 1) and (rho_1, 1).
+- Result: 1,384/1,384 points passed, 0 failures.
+
+Status: ALL 3 RESIDUAL-RISK UPGRADES PASS.

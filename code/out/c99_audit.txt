@@ -1,0 +1,6 @@
+CFLAGS=-std=c99 -fno-fast-math -ffp-contract=off -frounding-math -mno-fma -fno-builtin -Wall -Wextra -Werror
+cert_O2: FMA=0 forbidden_ops=0 libm=0
+cert_O0: FMA=0 forbidden_ops=0 libm=0
+-O0 == -O2 byte-identical
+sha256_O0=50b838e8cdf8ca70a79eb8be2f2ab8ce39ab8e469a04a49aa8fcff13a2c0aa45
+sha256_O2=50b838e8cdf8ca70a79eb8be2f2ab8ce39ab8e469a04a49aa8fcff13a2c0aa45

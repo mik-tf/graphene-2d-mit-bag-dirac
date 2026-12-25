@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+build/
+build_bin/
+build_replay/
+code/build/
+code/build_bin/
+code/build_replay/
+lean/.lake/
+*.bak
+*.lint.json

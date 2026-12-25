@@ -1,0 +1,19 @@
+=== CROSSCHECK PART 1: Massive & Massless Disk ===
+  m=0.0: k1=1.43469565082, E1=1.43469565082, #roots<12=35, all bounds PASS
+  m=0.5: k1=1.65098955862, E1=1.72504102058, #roots<12=35, all bounds PASS
+  m=1.0: k1=1.79681384174, E1=2.05634140693, #roots<12=35, all bounds PASS
+  m=2.0: k1=1.9764855341, E1=2.81184904761, #roots<12=35, all bounds PASS
+  Closed-form massive phase-shift integral verified to < 1e-30  PASS
+=== CROSSCHECK PART 2: Flat Cylinder Critical Aspect Ratio ===
+  r_*     = 0.85251859571012939738
+  alpha_* = 1.7050371914202587948
+  Chowla-Selberg agrees with C99 Jacobi-theta bracket [0.852515, 0.852522]  PASS
+  C_{1,1} k=22.69: R1-W1=1.9701608, R2-W2=11.364569, R3-W3=378.20149  PASS
+  C_{2pi,1} k=3.68: R1-W1=0.30007919, R1/W1=1.036128  PASS
+=== CROSSCHECK PART 3: Planar Annuli via Exact Bessel Wronskian ===
+  Annulus rho=0.85, k=24.00: roots= 40, R1-W1=10.426498, R1/W1=1.0326154, R1sq-W1sq=908.45926  PASS
+  Annulus rho=0.70, k=11.90: roots= 18, R1-W1=2.3135368, R1/W1=1.0323033, R1sq-W1sq=102.50214  PASS
+  Annulus rho=0.50, k=20.15: roots= 76, R1-W1=1.5031411, R1/W1=1.0029396, R1sq-W1sq=86.592124  PASS
+  Annulus rho=0.30, k= 4.35: roots=  5, R1-W1=0.085562386, R1/W1=1.0137074, R1sq-W1sq=3.9266851  PASS
+  Annulus rho=0.10, k=10.85: roots= 30, R1-W1=0.062532083, R1/W1=1.0005934, R1sq-W1sq=6.4451619  PASS
+ALL_MPMATH_CROSSCHECKS_PASS

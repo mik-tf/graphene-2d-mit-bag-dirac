@@ -1,0 +1,23 @@
+cff-version: 1.2.0
+message: "If you use this work, please cite it as below."
+title: "Riesz means of the two-dimensional infinite-mass Dirac operator on massive disks, cylinders, and annuli"
+type: article
+authors:
+  - family-names: Perreault
+    given-names: Michaël
+    orcid: "https://orcid.org/0009-0003-0017-7658"
+    affiliation: Independent researcher
+date-released: 2026-12-25
+version: "1.0"
+repository-code: "https://github.com/mik-tf/graphene-2d-mit-bag-dirac"
+license: CC-BY-4.0
+keywords:
+  - Dirac operator
+  - graphene quantum dot
+  - MIT bag model
+  - infinite-mass boundary condition
+  - Berezin-Li-Yau inequality
+  - Riesz means
+  - Weyl law
+  - Epstein zeta function
+  - interval arithmetic

@@ -1,0 +1,34 @@
+{
+  "title": "Riesz means of the two-dimensional infinite-mass Dirac operator on massive disks, cylinders, and annuli",
+  "version": "1.0",
+  "upload_type": "publication",
+  "publication_type": "preprint",
+  "related_identifiers": [
+    {
+      "identifier": "https://github.com/mik-tf/graphene-2d-mit-bag-dirac",
+      "relation": "isSupplementedBy",
+      "scheme": "url"
+    }
+  ],
+  "description": "<p>We study the positive spectrum of the two-dimensional Dirac operator D_m = -i(sigma_1 d_1 + sigma_2 d_2) + m sigma_3 with mass m &gt;= 0 and infinite-mass (MIT bag) boundary conditions on three model geometries of graphene quantum dots, nanoribbons, and Corbino rings: the unit disk B_1, flat cylinders C_{L,W} = (R/LZ) x [0, W], and concentric planar annuli A_rho = {rho &lt; |x| &lt; 1} in R^2. On any smooth bounded planar domain Omega, we prove E_1(Omega; m) &gt; m and monotonicity of k_j(Omega; m)^2 = E_j(Omega; m)^2 - m^2 in m &gt;= 0. On B_1, we prove the quadratic Berezin-Li-Yau inequality R_1^sq(mu; m) &lt; mu^2 / 8 for all mu &gt; 0 and m &gt;= 0, deduce the relativistic energy Riesz-mean inequality R_gamma^en(Lambda; m) &lt; W_gamma^en(Lambda; m) for every gamma &gt;= 1 and m &gt;= 0 together with sum_{j=1}^n E_j(m) &gt; ((4n + m^2)^{3/2} - m^3)/6, establish the massive two-term law R_1^mom(k; m) = k^3/12 - (1/12 + m/2)k + O_m(k^{2/3}), and show that Polya's counting inequality still fails in both directions at every fixed finite m &gt;= 0. By contrast, on flat cylinders and concentric annuli (chi = 0) at m = 0, the order-1 Berezin-Li-Yau inequality breaks down: flat cylinders obey a sharp Epstein-zeta dichotomy at alpha_* = (L/W)_* in [1.705030, 1.705044] with mass restoration for any m &gt; 0, while concentric planar annuli break both quadratic and linear order-1 bounds analytically for rho in (0.9152, 1) and (0.9778, 1) (limiting quadratic ratio 2 sqrt(3)/pi) and in a zero-libm C99 interval certificate across rho in {0.10, 0.30, 0.50, 0.70, 0.85}, cross-checked in 40-digit mpmath and supported by 11 Lean 4 lemmas.</p>",
+  "creators": [
+    {
+      "name": "Perreault, Michaël",
+      "orcid": "https://orcid.org/0009-0003-0017-7658",
+      "affiliation": "Independent researcher"
+    }
+  ],
+  "license": "cc-by-4.0",
+  "keywords": [
+    "Dirac operator",
+    "graphene quantum dot",
+    "MIT bag model",
+    "infinite-mass boundary condition",
+    "Berezin-Li-Yau inequality",
+    "Riesz means",
+    "Weyl law",
+    "Epstein zeta function",
+    "interval arithmetic"
+  ],
+  "language": "eng"
+}

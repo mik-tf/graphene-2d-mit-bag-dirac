@@ -48,7 +48,29 @@ fi
 
 python3 crosscheck.py > out/crosscheck.txt
 
-(cd ../lean && lake build && lake env leanchecker GrapheneDirac)
+(
+    cd ../lean
+    lake build
+    lake env leanchecker GrapheneDirac
+    lake env lean --stdin <<'EOF' > ../code/out/lean_audit.txt
+import GrapheneDirac
+#print axioms GrapheneDirac.weyl_en_legendre_identity
+#print axioms GrapheneDirac.energy_sum_from_riesz
+#print axioms GrapheneDirac.legendre_nonrel_bracket
+#print axioms GrapheneDirac.quadratic_sum_from_riesz
+#print axioms GrapheneDirac.energy_secant_bracket
+#print axioms GrapheneDirac.phase_shift_addition_identity
+#print axioms GrapheneDirac.massive_weyl_crossover_bounds
+#print axioms GrapheneDirac.disk_turning_zone_bounds
+#print axioms GrapheneDirac.annulus_centrifugal_upper
+#print axioms GrapheneDirac.thin_annulus_single_band_exceeds_one
+#print axioms GrapheneDirac.karlin_pointwise_nonpos
+EOF
+)
 
-sha256sum cert_graphene_mitbag.c verify_c99.sh crosscheck.py out/cert_graphene_mitbag_O2.txt out/cert_graphene_mitbag_O0.txt out/c99_audit.txt out/crosscheck.txt out/lean_audit.txt > SHA256SUMS
+if [ "${UPDATE_SHA256SUMS:-0}" = "1" ]; then
+    sha256sum cert_graphene_mitbag.c verify_c99.sh crosscheck.py out/cert_graphene_mitbag_O2.txt out/cert_graphene_mitbag_O0.txt out/c99_audit.txt out/crosscheck.txt out/lean_audit.txt > SHA256SUMS
+else
+    sha256sum -c SHA256SUMS
+fi
 echo "ALL PASS"

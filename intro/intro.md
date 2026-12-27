@@ -2,7 +2,7 @@
 title: "Why punching a hole breaks a relativistic energy bound"
 description: "A plain-language companion introduction to Riesz means of the two-dimensional infinite-mass Dirac operator on massive disks, cylinders, and annuli: why a solid graphene disk obeys Berezin-Li-Yau bounds at every mass, while a graphene ring or rolled-up ribbon breaks them."
 author: "Michaël Perreault"
-date: "2026-12-25"
+date: "2026-12-26"
 format: "article"
 mainfont: "Latin Modern Roman"
 mainfontoptions: "SmallCapsFont=Latin Modern Roman Caps"
@@ -27,7 +27,7 @@ Michaël Perreault, ORCID 0009-0003-0017-7658, Independent researcher.
 
 **Keywords.** Graphene quantum dots, Dirac operator, MIT bag model, Berezin-Li-Yau inequality, Riesz means, topology.
 
-*Version 1.0.1, 2026-12-25. DOI: [10.5281/zenodo.25641765](https://doi.org/10.5281/zenodo.25641765). CC BY 4.0; the accompanying code is MIT-licensed.*
+*Version 1.1, 2026-12-26. DOI: [10.5281/zenodo.25641765](https://doi.org/10.5281/zenodo.25641765). CC BY 4.0; the accompanying code is MIT-licensed.*
 
 # Drums, graphene flakes, and Weyl averages {#sec.intro}
 
@@ -76,7 +76,7 @@ Claude (Anthropic), Gemini (Google) and Grok (xAI) were used in December 2026, u
 
 # Read the research paper {#sec.read .unnumbered}
 
-Full proofs, the zero-libm C99 interval certificate, the independent 40-digit `mpmath` cross-check, and the Lean 4 formalization appear in the accompanying research paper *Riesz means of the two-dimensional infinite-mass Dirac operator on massive disks, cylinders, and annuli* (Version 1.0, 2026-12-25).
+Full proofs, the zero-libm C99 interval certificate, the independent 40-digit `mpmath` cross-check, and the Lean 4 formalization appear in the accompanying research paper *Riesz means of the two-dimensional infinite-mass Dirac operator on massive disks, cylinders, and annuli* (Version 1.1, 2026-12-26).
 
 # References {#sec.refs .unnumbered}
 

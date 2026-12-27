@@ -97,6 +97,22 @@ AI iv divp(iv a, iv b) {
     r.lo = dn(a.lo / b.hi); r.hi = up(a.hi / b.lo);
     return r;
 }
+/* Sign-safe division a / b for strictly positive denominator b.lo > 0 */
+AI iv div_iv_pos(iv a, iv b) {
+    iv r;
+    if (!(b.lo > 0.0)) die("div_iv_pos nonpositive denom");
+    if (a.lo >= 0.0) {
+        r.lo = dn(a.lo / b.hi);
+        r.hi = up(a.hi / b.lo);
+    } else if (a.hi <= 0.0) {
+        r.lo = dn(a.lo / b.lo);
+        r.hi = up(a.hi / b.hi);
+    } else {
+        r.lo = dn(a.lo / b.lo);
+        r.hi = up(a.hi / b.lo);
+    }
+    return r;
+}
 AI iv mul(iv a, iv b) {
     double p1 = a.lo * b.lo, p2 = a.lo * b.hi, p3 = a.hi * b.lo, p4 = a.hi * b.hi;
     double lo = p1, hi = p1;
@@ -277,22 +293,24 @@ static void iv_sincos_d(double x, iv *sout, iv *cout) {
     double abr = ab(r.lo) > ab(r.hi) ? ab(r.lo) : ab(r.hi);
     if (!(abr <= 0.85)) die("sincos range");
     iv r2 = mul(r, r);
+    /* Degree-19 Taylor polynomial for sin(r): remainder <= |r|^21/21! <= 0.85^21/21! < 6.5e-22 < 1e-20 << 2^-53 */
     iv s = r, p = r;
-    static const double sden[6] = { 6.0, 20.0, 42.0, 72.0, 110.0, 156.0 };
-    for (int k = 0; k < 6; k++) {
+    static const double sden[9] = { 6.0, 20.0, 42.0, 72.0, 110.0, 156.0, 210.0, 272.0, 342.0 };
+    for (int k = 0; k < 9; k++) {
         p = mul(p, mul(r2, divp(I(1.0), I(sden[k]))));
         s = (k & 1) ? add(s, p) : sub(s, p);
     }
+    /* Degree-18 Taylor polynomial for cos(r): remainder <= |r|^20/20! <= 0.85^20/20! < 1.6e-20 < 2e-20 << 2^-53 */
     iv c = I(1.0);
     p = I(1.0);
-    static const double cden[6] = { 2.0, 12.0, 30.0, 56.0, 90.0, 132.0 };
-    for (int k = 0; k < 6; k++) {
+    static const double cden[9] = { 2.0, 12.0, 30.0, 56.0, 90.0, 132.0, 182.0, 240.0, 306.0 };
+    for (int k = 0; k < 9; k++) {
         p = mul(p, mul(r2, divp(I(1.0), I(cden[k]))));
         c = (k & 1) ? add(c, p) : sub(c, p);
     }
-    double rem = 1e-13;
-    s = add(s, IV(-rem, rem));
-    c = add(c, IV(-rem, rem));
+    double rem_s = 1e-20, rem_c = 2e-20;
+    s = add(s, IV(-rem_s, rem_s));
+    c = add(c, IV(-rem_c, rem_c));
     if (s.lo < -1.0) s.lo = -1.0;
     if (s.hi > 1.0) s.hi = 1.0;
     if (c.lo < -1.0) c.lo = -1.0;
@@ -442,6 +460,7 @@ static double part1a_disk_roots(double Kroot) {
 
     iv S_sq = I(0.0);
     double min_margin = 1e9, min_at_k = 0.0;
+    double first_root_lo = (ne > 0) ? (double)E[0].r / SC : Kroot;
     for (long i = 0; i <= ne; i++) {
         double r_left = (i == 0) ? 0.0 : (double)E[i - 1].r / SC;
         double r_right = (i == ne) ? Kroot : (double)E[i].r / SC;
@@ -451,27 +470,28 @@ static double part1a_disk_roots(double Kroot) {
             S_sq = add(S_sq, mulp(ri, ri));
         }
         if (r_left >= Kroot) break;
+        /* On i == 0, k in (0, r_1^-]: 0 eigenvalues, so (W1_sq - R1_sq)/k^2 = k^2/8 > 0 (tends to 0 as k -> 0+). */
         if (r_right <= r_left || i == 0) continue;
         long n = i;
         iv muL = mulp(I(r_left), I(r_left));
         iv muR = mulp(I(r_right), I(r_right));
-        double mL = dn(dn(muL.lo * 0.125) - (double)n + dn(S_sq.lo / muL.hi));
-        double mR = dn(dn(muR.lo * 0.125) - (double)n + dn(S_sq.lo / muR.hi));
-        double m = mL < mR ? mL : mR;
-        iv crit_hi = iv_sqrt_d(up(8.0 * S_sq.hi));
-        iv crit_lo = iv_sqrt_d(dn(8.0 * S_sq.lo));
-        if (crit_hi.hi >= muL.lo && crit_lo.lo <= muR.hi) {
-            iv gm = sub(iv_sqrt_d(dn(0.5 * S_sq.lo)), I((double)n));
+        iv fL = sub(add(mulp(muL, I(0.125)), divp(I(S_sq.lo), muL)), I((double)n));
+        iv fR = sub(add(mulp(muR, I(0.125)), divp(I(S_sq.lo), muR)), I((double)n));
+        double m = fL.lo < fR.lo ? fL.lo : fR.lo;
+        iv crit_iv = iv_sqrt_iv(mulp(I(8.0), S_sq));
+        if (crit_iv.hi >= muL.lo && crit_iv.lo <= muR.hi) {
+            iv gm = sub(iv_sqrt_iv(mulp(I(0.5), S_sq)), I((double)n));
             if (gm.lo < m) m = gm.lo;
         }
         if (!(m > 0.0)) die("part1a margin <= 0");
         if (m < min_margin) { min_margin = m; min_at_k = r_left; }
     }
     {
-        char b_m[64];
+        char b_m[64], b_r1[64];
         fmt_lo(b_m, sizeof(b_m), min_margin, 1000000000LL, 9, 0);
-        printf("PART1A DISK ROOTS (0, %.0f]: roots=%ld  min((W1_sq-R1_sq)/k^2) >= %s (%a) at k=%.4f  PASS\n",
-               Kroot, ne, b_m, min_margin, min_at_k);
+        fmt_lo(b_r1, sizeof(b_r1), first_root_lo, 10000LL, 4, 0);
+        printf("PART1A DISK ROOTS (0, %s]: 0 roots (margin k^2/8 > 0); [%s, %.0f]: roots=%ld  min((W1_sq-R1_sq)/k^2) >= %s (%a) at k=%.4f  PASS\n",
+               b_r1, b_r1, Kroot, ne, b_m, min_margin, min_at_k);
     }
     free(E);
     return min_margin;
@@ -489,37 +509,50 @@ static iv L2_over_k2_monotone(double k) {
     iv k13 = IV(clo, chi);
     iv k53 = mulp(ik, mulp(k13, k13));
 
-    iv t1 = add(divp(mulp(I(0.0104), add(I(1.0), iv_log_pos(divp(mulp(I(2.0), ik), I(0.1925))))), ik),
+    iv c_0104 = divp(I(104.0), I(10000.0));
+    iv c_01925 = divp(I(1925.0), I(10000.0));
+    iv c_015 = divp(I(3.0), I(20.0));
+    iv c_244 = divp(I(244.0), I(100.0));
+    iv c_06 = divp(I(3.0), I(5.0));
+    iv c_1004 = divp(I(1004.0), I(1000.0));
+    iv c_165 = divp(I(165.0), I(100.0));
+    iv c_03707 = divp(I(3707.0), I(10000.0));
+    iv c_056 = divp(I(56.0), I(100.0));
+
+    iv t1 = add(divp(mulp(c_0104, add(I(1.0), iv_log_pos(divp(mulp(I(2.0), ik), c_01925)))), ik),
                 divp(I(0.5), ik2));
-    iv t2 = divp(I(0.15), mulp(ik, iv_sqrt_iv(ik)));
+    iv t2 = divp(c_015, mulp(ik, iv_sqrt_iv(ik)));
     iv C_turn = divp(I(32.0), mulp(I(105.0), PI));
     iv small_turn = I(0.0);
     for (int m = 0; m < 10; m++) {
         double kap_d = m + 0.5;
         double d0 = 1.0;
         for (int it = 0; it < 20; it++) d0 = (2.0 * d0 + kap_d / (d0 * d0)) / 3.0;
-        iv dt = I(up(d0 + 1e-10));
+        double d_lo = dn(d0), d_hi = up(d0);
+        while (up(up(d_lo * d_lo) * d_lo) > kap_d) d_lo = dn(d_lo - 1e-12 * d_lo);
+        while (dn(dn(d_hi * d_hi) * d_hi) < kap_d) d_hi = up(d_hi + 1e-12 * d_hi);
+        iv dt = IV(d_lo, d_hi);
         iv t0 = add(I(kap_d), dt);
         iv dt35 = mulp(mulp(mulp(dt, dt), dt), iv_sqrt_iv(dt));
         small_turn = add(small_turn, mulp(C_turn, divp(mulp(iv_sqrt_iv(mulp(I(2.0), t0)), dt35), I(kap_d))));
     }
     /* (k+1)^{5/3} <= 1.004 * k^{5/3} for k >= 500 */
-    iv big_turn = mulp(mulp(C_turn, iv_sqrt_d(2.44)), mulp(I(0.6 * 1.004), k53));
+    iv big_turn = mulp(mulp(C_turn, iv_sqrt_iv(c_244)), mulp(mulp(c_06, c_1004), k53));
     iv t3 = divp(add(small_turn, big_turn), ik2);
 
     iv c4 = add(add(divp(add(I(1.0), iv_log_pos(ik)), PI),
-                    divp(I(3.0 * 1.65), mulp(I(2.0), PI))),
+                    divp(mulp(I(3.0), c_165), mulp(I(2.0), PI))),
                 divp(I(4.0), mulp(I(3.0), PI)));
     iv t4 = divp(c4, ik);
 
     iv maxS2 = divp(iv_sqrt_d(3.0), I(216.0));
     iv C_osc = mulp(mulp(PI, PI), maxS2);
-    iv C_q = mulp(I(2.0), add(divp(PI, I(96.0)), I(0.3707)));
+    iv C_q = mulp(I(2.0), add(divp(PI, I(96.0)), c_03707));
     iv coeff53 = mulp(I(0.5), add(C_osc, C_q));
     iv coeff1  = add(C_osc, mulp(I(0.5), C_q));
-    iv sum5 = add(mulp(coeff53, mulp(I(0.6 * 1.004), k53)), mulp(coeff1, ik));
+    iv sum5 = add(mulp(coeff53, mulp(mulp(c_06, c_1004), k53)), mulp(coeff1, ik));
     /* (k - k^{1/3} - 1)^{5/3} >= 0.96^{5/3} k^{5/3} >= 0.934 k^{5/3} => (3/5)*0.934 >= 0.56 for k >= 500 */
-    iv help_lo = mulp(divp(iv_sqrt_d(2.0), mulp(I(6.0), PI)), mulp(I(0.56), k53));
+    iv help_lo = mulp(divp(iv_sqrt_d(2.0), mulp(I(6.0), PI)), mulp(c_056, k53));
     iv t5 = divp(sub(sum5, help_lo), ik2);
     return add(add(add(t1, t2), add(t3, t4)), t5);
 }
@@ -528,13 +561,22 @@ static iv L2_over_k2_monotone(double k) {
  * with certified turning-zone sharpening via count_iv! */
 static iv disk_R1_minus_W1_grid(double k, int sharpen_turn) {
     iv ik = I(k), ik2 = mulp(ik, ik);
+    iv c_0052 = divp(I(52.0), I(10000.0));
+    iv c_01925 = divp(I(1925.0), I(10000.0));
+    iv c_0158 = divp(I(158.0), I(10000.0));
+    iv c_03707 = divp(I(3707.0), I(10000.0));
+    iv c_06625 = divp(I(6625.0), I(10000.0));
+    iv c_3914 = divp(I(3914.0), I(1000.0));
     iv smooth = add(neg(divp(ik, I(24.0))),
-                    mulp(I(0.0052), add(I(1.0), iv_log_pos(divp(mulp(I(2.0), ik), I(0.1925))))));
+                    mulp(c_0052, add(I(1.0), iv_log_pos(divp(mulp(I(2.0), ik), c_01925)))));
     iv sumJ = I(0.0);
     iv inv12pi = divp(I(1.0), mulp(I(12.0), PI));
+    iv inv12 = divp(I(1.0), I(12.0));
+    iv inv24 = divp(I(1.0), I(24.0));
     iv c_lemB = divp(I(8.0), mulp(I(15.0), PI));
     int M = (int)k;
-    for (int m = 0; m < M; m++) {
+    /* Include m == M so floor(k) + 0.5 < k is never omitted */
+    for (int m = 0; m <= M; m++) {
         double kap_d = m + 0.5;
         if (kap_d >= k) break;
         int twok = 2 * m + 1;
@@ -544,9 +586,9 @@ static iv disk_R1_minus_W1_grid(double k, int sharpen_turn) {
         iv D = iv_sqrt_iv(D2);
         iv w = divp(ik, D);
         iv q = divp(mulp(kap, ik2), mulp(D2, D2));
-        iv base = add(neg(mulp(w, inv12pi)), divp(I(0.0158), kap));
+        iv base = add(neg(mulp(w, inv12pi)), divp(c_0158, kap));
 
-        iv b1 = add(add(base, mulp(divp(PI, I(48.0)), w)), mulp(I(0.3707), q));
+        iv b1 = add(add(base, mulp(divp(PI, I(48.0)), w)), mulp(c_03707, q));
 
         iv s = divp(kap, ik);
         iv G = sub(D, mulp(kap, iv_acos01(s)));
@@ -555,20 +597,21 @@ static iv disk_R1_minus_W1_grid(double k, int sharpen_turn) {
         iv v = sub(phi0, I(fl));
         iv Sval;
         if (v.hi <= 1.0 && v.lo >= 0.0) {
-            double s1 = up(0.5 * (v.lo - v.lo * v.lo) - 1.0 / 12.0);
-            double s2 = up(0.5 * (v.hi - v.hi * v.hi) - 1.0 / 12.0);
-            double shi = s1 > s2 ? s1 : s2;
-            if (v.lo <= 0.5 && v.hi >= 0.5) shi = up(1.0 / 24.0);
-            Sval = IV(-1.0 / 12.0, shi);
+            iv t1 = I(v.lo), t2 = I(v.hi);
+            iv s1 = sub(mulp(I(0.5), sub(t1, mulp(t1, t1))), inv12);
+            iv s2 = sub(mulp(I(0.5), sub(t2, mulp(t2, t2))), inv12);
+            double shi = s1.hi > s2.hi ? s1.hi : s2.hi;
+            if (v.lo <= 0.5 && v.hi >= 0.5) shi = inv24.hi;
+            Sval = IV(-inv12.hi, shi);
         } else {
-            Sval = IV(-1.0 / 12.0, up(1.0 / 24.0));
+            Sval = IV(-inv12.hi, inv24.hi);
         }
-        iv b2 = add(add(base, mul(mulp(HPI, w), Sval)), mulp(I(0.6625), q));
+        iv b2 = add(add(base, mul(mulp(HPI, w), Sval)), mulp(c_06625, q));
         double hi = b1.hi < b2.hi ? b1.hi : b2.hi;
 
         iv kmk = sub(ik, kap);
         iv kmk3 = mulp(mulp(kmk, kmk), kmk);
-        if (kmk3.hi <= dn(3.914 * kap_d)) {
+        if (kmk3.hi <= mulp(c_3914, kap).lo) {
             iv f_lo = mulp(c_lemB, mulp(divp(mulp(mulp(kmk, kmk), D), ik),
                                         divp(mulp(I(2.0), kap), add(ik, kap))));
             iv b3 = sub(kmk, f_lo);
@@ -589,7 +632,7 @@ static iv disk_R1_minus_W1_grid(double k, int sharpen_turn) {
         sumJ.hi = up(sumJ.hi + hi);
         sumJ.lo = dn(sumJ.lo + hi);
     }
-    return divp(add(smooth, sumJ), ik);
+    return div_iv_pos(add(smooth, sumJ), ik);
 }
 
 static void part1b_disk_grid(void) {
@@ -604,20 +647,25 @@ static void part1b_disk_grid(void) {
         double a = segs[s].a, b = segs[s].b, h = segs[s].h;
         int sharp = segs[s].sharp;
         int n = (int)((b - a) / h + 0.5);
-        double worst = -1e9, worst_k = a, prev_val_hi = -1e9;
+        double worst = -1e9, worst_k = a, prev_val_hi = -1e9, prev_k = a;
         for (int i = 0; i <= n; i++) {
-            double k = a + i * h;
+            double k = (i == n) ? b : a + i * h;
+            if (i > 0 && !(k > prev_k)) die("part1b grid non-monotone");
+            iv ik = I(k), ik2 = mulp(ik, ik);
             iv r1_k = disk_R1_minus_W1_grid(k, sharp);
             iv l2_k2 = L2_over_k2_monotone(k);
             iv val_k2 = add(add(mulp(I(2.0), r1_k), divp(I(1.0), I(12.0))), l2_k2);
-            double val_hi = up(val_k2.hi * k * k);
+            iv val_iv = mul(val_k2, ik2);
+            double val_hi = val_iv.hi;
             if (i > 0) {
-                double k1 = a + (i - 1) * h;
-                double dmu = up(k * k - k1 * k1);
-                double conv = up(up(dmu * dmu) / 32.0);
+                double k1 = prev_k;
+                iv ik1 = I(k1), ik1_2 = mulp(ik1, ik1);
+                iv dmu_iv = sub(ik2, ik1_2);
+                iv conv_iv = divp(mulp(dmu_iv, dmu_iv), I(32.0));
                 double end_max = prev_val_hi > val_hi ? prev_val_hi : val_hi;
-                double cell_hi = up(end_max + conv);
-                double rel = up(cell_hi / (k1 * k1));
+                double cell_hi = up(end_max + conv_iv.hi);
+                iv k_cell2 = IV(ik1_2.lo, ik2.hi);
+                double rel = div_iv_pos(I(cell_hi), k_cell2).hi;
                 if (rel > worst) { worst = rel; worst_k = k1; }
                 if (!(rel < 0.0)) {
                     printf("FAIL part1b at k=%.2f: rel=%+.6f (r1_k=%.5f, l2=%.5f)\n",
@@ -626,6 +674,7 @@ static void part1b_disk_grid(void) {
                 }
             }
             prev_val_hi = val_hi;
+            prev_k = k;
         }
         {
             char b_w[64];
@@ -637,7 +686,7 @@ static void part1b_disk_grid(void) {
     }
 }
 
-static iv disk_tail_R1sq(double K1, double a, double lam, int H) {
+static iv disk_tail_R1sq(double K1, iv ia, iv ilam, int H) {
     iv ik = I(K1), ik2 = mulp(ik, ik);
     double c = 1.0;
     while (c * c * c < K1) c *= 1.5;
@@ -646,21 +695,27 @@ static iv disk_tail_R1sq(double K1, double a, double lam, int H) {
     while (up(up(clo * clo) * clo) > K1) clo = dn(clo - 1e-12 * clo);
     while (dn(dn(chi * chi) * chi) < K1) chi = up(chi + 1e-12 * chi);
     iv k13 = IV(clo, chi);
-    iv d = mulp(I(a), k13);
-    iv a3k = mulp(mulp(mulp(I(a), I(a)), I(a)), ik);
+    iv d = mulp(ia, k13);
+    iv a3k = mulp(mulp(mulp(ia, ia), ia), ik);
     iv kmd = sub(ik, d);
-    if (!(a3k.hi <= dn(3.914 * kmd.lo))) die("tail Lemma B");
+    iv c_3914 = divp(I(3914.0), I(1000.0));
+    if (!(a3k.hi <= mulp(c_3914, kmd).lo)) die("tail Lemma B");
+
+    iv c_0052 = divp(I(52.0), I(10000.0));
+    iv c_01925 = divp(I(1925.0), I(10000.0));
+    iv c_0158 = divp(I(158.0), I(10000.0));
+    iv c_06625 = divp(I(6625.0), I(10000.0));
 
     iv D2 = mulp(d, sub(mulp(I(2.0), ik), d));
     iv W = divp(ik, iv_sqrt_iv(D2));
     iv e = divp(add(d, I(1.0)), ik);
-    iv e1 = mulp(I(0.0052), add(I(1.0), iv_log_pos(divp(mulp(I(2.0), ik), I(0.1925)))));
+    iv e1 = mulp(c_0052, add(I(1.0), iv_log_pos(divp(mulp(I(2.0), ik), c_01925))));
     iv dhalf = add(d, I(0.5));
     iv u2 = mulp(I(0.5), mulp(dhalf, dhalf));
     iv u3 = mulp(divp(ik, mulp(I(12.0), PI)), iv_acos01(sub(I(1.0), e)));
-    iv u4 = mulp(I(0.0158), add(I(2.0), iv_log_pos(mulp(I(2.0), ik))));
-    iv e5 = mulp(I(0.6625), add(divp(mulp(I(0.5), ik2), D2),
-                                divp(mulp(kmd, ik2), mulp(D2, D2))));
+    iv u4 = mulp(c_0158, add(I(2.0), iv_log_pos(mulp(I(2.0), ik))));
+    iv e5 = mulp(c_06625, add(divp(mulp(I(0.5), ik2), D2),
+                              divp(mulp(kmd, ik2), mulp(D2, D2))));
 
     iv osc = I(0.0);
     iv sqrtk = iv_sqrt_iv(ik);
@@ -676,7 +731,7 @@ static iv disk_tail_R1sq(double K1, double a, double lam, int H) {
             iv cos_p = IV(cp_hi.lo, cp_lo.hi);
             if (cos_p.lo < 0.0) cos_p.lo = 0.0;
             iv kp = mulp(ik, cos_p);
-            iv c_p = mulp(I(lam), iv_sqrt_iv(divp(sp, ih)));
+            iv c_p = mulp(ilam, iv_sqrt_iv(divp(sp, ih)));
             iv num = (p == h) ? add(mulp(c_p, sqrtk), I(1.0))
                               : add(mulp(I(2.0), mulp(c_p, sqrtk)), I(1.0));
             iv ktop = add(kp, mulp(c_p, sqrtk));
@@ -694,7 +749,7 @@ static iv disk_tail_R1sq(double K1, double a, double lam, int H) {
             iv_sincos_d(ang2.hi, &sp2_b, &c2_b);
             iv sp = IV(sp1_a.lo, sp1_b.hi);
             iv sp1 = IV(sp2_a.lo, sp2_b.hi);
-            iv c_p = mulp(I(lam), iv_sqrt_iv(divp(sp, ih)));
+            iv c_p = mulp(ilam, iv_sqrt_iv(divp(sp, ih)));
             iv Delta = divp(mulp(mulp(TWOPI_INV, ih), c_p), mulp(sqrtk, sp1));
             if (Delta.lo < 0.5) {
                 Ah = add(Ah, mulp(divp(TWOPI_INV, Delta), divp(I(1.0), sp)));
@@ -709,7 +764,7 @@ static iv disk_tail_R1sq(double K1, double a, double lam, int H) {
         iv_sincos_d(angm.hi, &sm_b, &cm_b);
         iv s1 = IV(s1_a.lo, s1_b.hi);
         iv sm = IV(sm_a.lo, sm_b.hi);
-        iv c1 = mulp(I(lam), iv_sqrt_iv(divp(s1, ih)));
+        iv c1 = mulp(ilam, iv_sqrt_iv(divp(s1, ih)));
         iv Delta1 = divp(mulp(mulp(TWOPI_INV, ih), c1), mulp(sqrtk, s1));
         iv amid = divp(I(1.0), sm);
         Ah = add(Ah, add(add(W, divp(mulp(W, W), mulp(I(2.0), ih))),
@@ -832,47 +887,58 @@ static iv g_deriv_any(iv r, iv u) {
 
 static iv eval_E_theta(double r_d) {
     iv r = I(r_d), r2 = mulp(r, r);
-    double u_min = 0.05, u_max = 36.0;
+    /* Split points are exact doubles shared identically across adjacent segments */
+    double u_min = 0.05, u_split1 = 0.85, u_split2 = 4.00, u_max = 36.0;
     iv g_small_hi = mulp(divp(TWOPI, mulp(r, I(u_min))), iv_exp_iv(neg(divp(mulp(PI, PI), mulp(I(4.0), I(u_min))))));
-    iv g0_iv = IV(-1.0, up(-1.0 + 1.1 * g_small_hi.hi));
+    iv c_11 = divp(I(11.0), I(10.0));
+    iv g0_iv = IV(-1.0, add(I(-1.0), mulp(c_11, g_small_hi)).hi);
     iv int0 = mul(mulp(divp(I(2.0), I(3.0)), mulp(I(u_min), iv_sqrt_d(u_min))), g0_iv);
 
     struct { double a, b; int N; } segs[3] = {
-        { 0.05,  0.85,  800 },
-        { 0.85,  4.00, 3200 },
-        { 4.00, 36.00, 3200 }
+        { u_min,    u_split1,  800 },
+        { u_split1, u_split2, 3200 },
+        { u_split2, u_max,    3200 }
     };
     iv int_mid = I(0.0);
     for (int s = 0; s < 3; s++) {
         double a = segs[s].a, b = segs[s].b;
         int N = segs[s].N;
         double h = (b - a) / N;
-        iv ih = I(h);
-        double h2_8 = up(up(h * h) / 8.0);
+        double prev_u2 = a;
         for (int i = 0; i < N; i++) {
-            double u1 = a + i * h, u2 = a + (i + 1) * h, um = 0.5 * (u1 + u2);
-            iv ui = IV(dn(u1), up(u2));
-            iv fm = mul(iv_sqrt_d(um), g_func(r, I(um)));
+            double u1 = prev_u2;
+            double u2 = (i == N - 1) ? b : a + (i + 1) * h;
+            if (!(u2 > u1)) die("quadrature non-monotone");
+            prev_u2 = u2;
+            iv ih = sub(I(u2), I(u1));
+            iv um_iv = mulp(I(0.5), add(I(u1), I(u2)));
+            iv ui = IV(u1, u2);
+            iv h2_8 = divp(mulp(ih, ih), I(8.0));
+            iv fm = mul(iv_sqrt_iv(um_iv), g_func(r, um_iv));
             iv su = iv_sqrt_iv(ui);
             iv df = add(mul(g_func(r, ui), divp(I(1.0), mulp(I(2.0), su))),
                         mul(su, g_deriv_any(r, ui)));
             double wid = up(df.hi - df.lo);
-            double err = up(h2_8 * wid);
+            double err = up(h2_8.hi * wid);
             int_mid = add(int_mid, add(mul(ih, fm), IV(-err, err)));
         }
     }
     iv e_tail = iv_exp_iv(neg(mulp(I(u_max), r2)));
     iv sq_umax = iv_sqrt_d(u_max);
-    iv tail_b = mulp(I(4.1), mulp(e_tail, add(divp(sq_umax, r2),
-                                              divp(I(1.0), mulp(I(2.0), mulp(mulp(r2, r2), sq_umax))))));
+    iv c_41 = divp(I(41.0), I(10.0));
+    iv tail_b = mulp(c_41, mulp(e_tail, add(divp(sq_umax, r2),
+                                            divp(I(1.0), mulp(I(2.0), mulp(mulp(r2, r2), sq_umax))))));
     iv int_tail = IV(-tail_b.hi, tail_b.hi);
     return mul(divp(I(2.0), SQRTPI), add(add(int0, int_mid), int_tail));
 }
 
 static void part2_cylinder(void) {
-    /* r_lo_d > 0.852515 (exact) and r_hi_d < 0.852522 (exact) so E(r_lo_d) > 0 and E(r_hi_d) < 0
+    /* Enclose exact rationals 852515/10^6 and 852522/10^6:
+     * r_lo >= 0.852515 (strictly) and r_hi <= 0.852522 (strictly) so E(r_lo) > 0 and E(r_hi) < 0
      * strictly certify r_* in (0.852515, 0.852522) and alpha_* = 2*r_* in (1.705030, 1.705044). */
-    double r_lo = 0.852515, r_hi = dn(0.852522);
+    iv r_lo_iv = divp(I(852515.0), I(1000000.0));
+    iv r_hi_iv = divp(I(852522.0), I(1000000.0));
+    double r_lo = r_lo_iv.hi, r_hi = r_hi_iv.lo;
     if (sab_mode == 2) r_hi = r_lo; /* sabotage-cyl-bracket: collapse upper bracket to r_lo */
     iv E_lo = eval_E_theta(r_lo);
     iv E_hi = eval_E_theta(r_hi);
@@ -882,30 +948,45 @@ static void part2_cylinder(void) {
         fmt_hi(e1h, sizeof(e1h), up(E_lo.hi * 1e5), 1000000000LL, 9, 0);
         fmt_lo(e2l, sizeof(e2l), dn(E_hi.lo * 1e5), 1000000000LL, 9, 0);
         fmt_hi(e2h, sizeof(e2h), up(E_hi.hi * 1e5), 1000000000LL, 9, 0);
-        printf("PART2A CYLINDER E(%.6f) in [%se-05, %se-05]  (%s)\n", r_lo, e1l, e1h, E_lo.lo > 0.0 ? "PASS >0" : "FAIL");
+        printf("PART2A CYLINDER E(%.6f) in [%se-05, %se-05]  (%s)\n", 0.852515, e1l, e1h, E_lo.lo > 0.0 ? "PASS >0" : "FAIL");
         printf("PART2A CYLINDER E(%.6f) in [%se-05, %se-05]  (%s)\n", 0.852522, e2l, e2h, E_hi.hi < 0.0 ? "PASS <0" : "FAIL");
     }
     if (!(E_lo.lo > 0.0 && E_hi.hi < 0.0)) die("part2a r_star bracket");
     printf("PART2A CRITICAL ASPECT RATIO alpha_* = 2*r_* in [1.705030, 1.705044] (%a, %a)  PASS\n",
            2.0 * r_lo, 2.0 * r_hi);
 
-    iv r_iv = IV(dn(0.852515), up(0.852522));
+    iv r_iv = IV(r_lo_iv.lo, r_hi_iv.hi);
+    double u1_start = 0.05;
     double u1_end = (sab_mode == 3) ? 1.80 : 1.50; /* sabotage-cyl-jacobi: push u beyond sign change u_0 */
+    double u2_end = 1.75;
+    double u3_end = divp(I(26.0), I(10.0)).hi;
     double max_g1 = -1e9, min_dg = 1e9, min_g2 = 1e9;
+    double prev_u = u1_start;
     for (int i = 0; i < 300; i++) {
-        iv ui = IV(dn(0.05 + i * ((u1_end - 0.05) / 300.0)), up(0.05 + (i + 1) * ((u1_end - 0.05) / 300.0)));
+        double u1 = prev_u;
+        double u2 = (i == 299) ? u1_end : u1_start + (i + 1) * ((u1_end - u1_start) / 300.0);
+        prev_u = u2;
+        iv ui = IV(u1, u2);
         iv gv = g_func(r_iv, ui);
         if (gv.hi > max_g1) max_g1 = gv.hi;
         if (!(gv.hi < 0.0)) die("g_r not < 0 on [0.05, 1.50]");
     }
+    prev_u = u1_end;
     for (int i = 0; i < 100; i++) {
-        iv ui = IV(dn(1.50 + i * (0.25 / 100.0)), up(1.50 + (i + 1) * (0.25 / 100.0)));
+        double u1 = prev_u;
+        double u2 = (i == 99) ? u2_end : u1_end + (i + 1) * ((u2_end - u1_end) / 100.0);
+        prev_u = u2;
+        iv ui = IV(u1, u2);
         iv dv = g_deriv_big(r_iv, ui);
         if (dv.lo < min_dg) min_dg = dv.lo;
         if (!(dv.lo > 0.0)) die("g_r' not > 0 on [1.50, 1.75]");
     }
+    prev_u = u2_end;
     for (int i = 0; i < 200; i++) {
-        iv ui = IV(dn(1.75 + i * (0.85 / 200.0)), up(1.75 + (i + 1) * (0.85 / 200.0)));
+        double u1 = prev_u;
+        double u2 = (i == 199) ? u3_end : u2_end + (i + 1) * ((u3_end - u2_end) / 200.0);
+        prev_u = u2;
+        iv ui = IV(u1, u2);
         iv gv = g_func(r_iv, ui);
         if (gv.lo < min_g2) min_g2 = gv.lo;
         if (!(gv.lo > 0.0)) die("g_r not > 0 on [1.75, 2.60]");
@@ -920,15 +1001,15 @@ static void part2_cylinder(void) {
     }
 
     {
-        double k = 22.69;
-        iv ik = I(k), R1 = I(0.0), R2 = I(0.0), R3 = I(0.0);
+        iv ik = divp(I(2269.0), I(100.0));
+        iv R1 = I(0.0), R2 = I(0.0), R3 = I(0.0);
         for (int n = -4; n <= 4; n++) {
             iv px = mul(I((double)n), TWOPI);
             iv px2 = mul(px, px);
             for (int j = 0; j <= 8; j++) {
-                iv py = mulp(I((double)j + 0.5), PI);
+                iv py = mulp(divp(I((double)(2 * j + 1)), I(2.0)), PI);
                 iv e = iv_sqrt_iv(add(px2, mulp(py, py)));
-                if (e.hi < k) {
+                if (e.hi < ik.lo) {
                     iv d = sub(ik, e);
                     R1 = add(R1, d);
                     R2 = add(R2, mulp(d, d));
@@ -948,17 +1029,17 @@ static void part2_cylinder(void) {
             fmt_lo(bd2, sizeof(bd2), d2.lo, 10000LL, 4, 0);
             fmt_lo(bd3, sizeof(bd3), d3.lo, 100LL, 2, 0);
             printf("PART2C C_{1,1} k=%.2f: R1-W1>=%s (%a), R2-W2>=%s, R3-W3>=%s  PASS\n",
-                   k, bd1, d1.lo, bd2, bd3);
+                   22.69, bd1, d1.lo, bd2, bd3);
         }
     }
     {
-        double k = 3.68;
-        iv ik = I(k), R1 = I(0.0);
+        iv ik = divp(I(368.0), I(100.0));
+        iv R1 = I(0.0);
         for (int n = -4; n <= 4; n++) {
             iv px2 = I((double)(n * n));
             iv py = mulp(I(0.5), PI);
             iv e = iv_sqrt_iv(add(px2, mulp(py, py)));
-            if (e.hi < k) R1 = add(R1, sub(ik, e));
+            if (e.hi < ik.lo) R1 = add(R1, sub(ik, e));
         }
         iv W1 = divp(mulp(mulp(ik, ik), ik), I(6.0));
         iv d1 = sub(R1, W1);
@@ -969,7 +1050,7 @@ static void part2_cylinder(void) {
             fmt_lo(bd1, sizeof(bd1), d1.lo, 1000000LL, 6, 0);
             fmt_lo(br1, sizeof(br1), rat.lo, 1000000LL, 6, 0);
             printf("PART2C C_{2pi,1} k=%.2f: R1-W1>=%s (%a)  R1/W1>=%s  PASS\n",
-                   k, bd1, d1.lo, br1);
+                   3.68, bd1, d1.lo, br1);
         }
     }
 }
@@ -978,12 +1059,12 @@ static void part2_cylinder(void) {
 /* PART 3: Planar Annuli A_rho Violations via Taylor-2 Sub-solution   */
 /* ================================================================== */
 
-static double prufer_lower_bound(double k, double kappa, double rho, int nsteps) {
-    iv u0 = iv_log_d(rho);
+static double prufer_lower_bound(double k, double kappa, iv rho_iv, int nsteps) {
+    iv u0 = iv_log_pos(rho_iv);
     double abk = ab(kappa);
     double u_start = u0.hi;
     double du_init = up(u0.hi - u0.lo);
-    double th = dn(-up(0.25 * PI.hi) - up(du_init * up(k * rho + abk)));
+    double th = dn(-up(0.25 * PI.hi) - up(du_init * up(up(k * rho_iv.hi) + abk)));
     iv ih = divp(I(-u_start), I((double)nsteps));
     iv ih2_half = mulp(I(0.5), mulp(ih, ih));
     iv ih3_sixth = divp(mulp(mulp(ih, ih), ih), I(6.0));
@@ -1011,7 +1092,8 @@ static double prufer_lower_bound(double k, double kappa, double rho, int nsteps)
         iv next = sub(add(add(I(th), mul(ih, F)), mul(ih2_half, F1)), mulp(ih3_sixth, M2));
         th = next.lo;
     }
-    double uN_err = up((double)nsteps * up(ih.hi - ih.lo));
+    iv uN = add(I(u_start), mulp(I((double)nsteps), ih));
+    double uN_err = ab(uN.lo) > ab(uN.hi) ? ab(uN.lo) : ab(uN.hi);
     th = dn(th - up(uN_err * up(k + abk)));
     return th;
 }
@@ -1040,42 +1122,45 @@ static double prufer_float_guess(double k, double kappa, double rho) {
 }
 
 static void part3_annuli(void) {
-    struct { double rho, k_test; int nsteps_base; double pad0; } cases[5] = {
-        { 0.85, 24.00, 140, 2e-4 },
-        { 0.70, 11.90, 160, 2e-4 },
-        { 0.50, 20.15, 260, 2e-4 },
-        { 0.30,  4.35, 160, 2e-4 },
-        { 0.10, 10.85, 800, 1e-4 }
+    struct { int rho_pct, kt_pct; int nsteps_base; double pad0; } cases[5] = {
+        { 85, 2400, 140, 2e-4 },
+        { 70, 1190, 160, 2e-4 },
+        { 50, 2015, 260, 2e-4 },
+        { 30,  435, 160, 2e-4 },
+        { 10, 1085, 800, 1e-4 }
     };
     for (int c = 0; c < 5; c++) {
-        double rho = cases[c].rho, kt = cases[c].k_test;
+        iv rho_iv = divp(I((double)cases[c].rho_pct), I(100.0));
+        iv ikt = divp(I((double)cases[c].kt_pct), I(100.0));
+        double rho_g = 0.01 * cases[c].rho_pct;
+        double kt_g = 0.01 * cases[c].kt_pct;
         int nbase = cases[c].nsteps_base;
-        iv ikt = I(kt), ikt2 = mulp(ikt, ikt);
+        iv ikt2 = mulp(ikt, ikt);
         iv R1_lo = I(0.0), R1sq_lo = I(0.0);
         int n_cert = 0;
-        int max_ell = (int)kt + 3;
+        int max_ell = (int)kt_g + 3;
         for (int s = -1; s <= 1; s += 2) {
             for (int ell = 0; ell <= max_ell; ell++) {
                 double kappa = s * (ell + 0.5);
-                double th_g = prufer_float_guess(kt, kappa, rho);
+                double th_g = prufer_float_guess(kt_g, kappa, rho_g);
                 int cnt = (int)((th_g - 0.7853981633974483) / 3.141592653589793) + 1;
                 if (cnt <= 0) continue;
                 for (int j = 0; j < cnt; j++) {
                     double target_g = 0.7853981633974483 + j * 3.141592653589793;
-                    double lo = 1e-4, hi = kt;
+                    double lo = 1e-4, hi = kt_g;
                     for (int it = 0; it < 28; it++) {
                         double mid = 0.5 * (lo + hi);
-                        if (prufer_float_guess(mid, kappa, rho) < target_g) lo = mid; else hi = mid;
+                        if (prufer_float_guess(mid, kappa, rho_g) < target_g) lo = mid; else hi = mid;
                     }
                     double target_hi = up(0.25 * PI.hi + j * PI.hi);
                     double pad = cases[c].pad0;
                     double k_ub = hi + pad;
                     int certified = 0;
                     for (int tries = 0; tries < 8; tries++) {
-                        if (k_ub >= kt) break;
+                        if (k_ub >= ikt.lo) break;
                         int ns = nbase * (1 + (int)(ab(kappa) / 8.0));
                         if (tries >= 2) ns *= 2;
-                        double th_lo = prufer_lower_bound(k_ub, kappa, rho, ns);
+                        double th_lo = prufer_lower_bound(k_ub, kappa, rho_iv, ns);
                         if (th_lo > target_hi) { certified = 1; break; }
                         pad *= 3.0;
                         k_ub = hi + pad;
@@ -1089,10 +1174,10 @@ static void part3_annuli(void) {
                 }
             }
         }
-        iv omr2 = sub(I(1.0), mulp(I(rho), I(rho)));
+        iv omr2 = sub(I(1.0), mulp(rho_iv, rho_iv));
         iv W1 = divp(mulp(omr2, mulp(ikt2, ikt)), I(12.0));
         iv W1sq = divp(mulp(omr2, mulp(ikt2, ikt2)), I(8.0));
-        if (sab_mode == 4 && c == 0) W1 = mulp(W1, I(1.05)); /* sabotage-annulus: inflate W1 by 5% */
+        if (sab_mode == 4 && c == 0) W1 = mulp(W1, divp(I(105.0), I(100.0))); /* sabotage-annulus: inflate W1 by 5% */
         iv d1 = sub(R1_lo, W1);
         iv dsq = sub(R1sq_lo, W1sq);
         if (!(d1.lo > 0.0 && dsq.lo > 0.0)) die("part3 annulus R1 <= W1 or R1sq <= W1sq");
@@ -1103,7 +1188,7 @@ static void part3_annuli(void) {
             fmt_lo(br1, sizeof(br1), rat.lo, 1000000LL, 6, 0);
             fmt_lo(bsq, sizeof(bsq), dsq.lo, 10000LL, 4, 1);
             printf("PART3 ANNULUS rho=%.2f k=%.2f: cert_roots=%3d  R1-W1>=%s (%a)  R1/W1>=%s  R1sq-W1sq>=%s  PASS\n",
-                   rho, kt, n_cert, bd1, d1.lo, br1, bsq);
+                   rho_g, kt_g, n_cert, bd1, d1.lo, br1, bsq);
         }
     }
 }
@@ -1111,15 +1196,17 @@ static void part3_annuli(void) {
 int main(int argc, char **argv) {
     setvbuf(stdout, NULL, _IOLBF, 0);
     init_const();
+    iv tail_a = divp(I(3.0), I(5.0));
+    iv tail_lam = divp(I(9.0), I(10.0));
     if (argc > 1) {
         sab_mode = atoi(argv[1]);
-        if (sab_mode == 1) { disk_tail_R1sq(11000.0, 0.6, 0.9, 60); return 0; }
+        if (sab_mode == 1) { disk_tail_R1sq(11000.0, tail_a, tail_lam, 60); return 0; }
         if (sab_mode == 2 || sab_mode == 3) { part2_cylinder(); return 0; }
         if (sab_mode == 4) { part3_annuli(); return 0; }
         if (sab_mode == 10) {
             /* Paired unsabotaged control for modes 1..4 at exact same parameters */
             sab_mode = 0;
-            disk_tail_R1sq(11000.0, 0.6, 0.9, 60);
+            disk_tail_R1sq(11000.0, tail_a, tail_lam, 60);
             part2_cylinder();
             part3_annuli();
             printf("CONTROL_PASS\n");
@@ -1136,7 +1223,7 @@ int main(int argc, char **argv) {
     }
     part1a_disk_roots(700.0);
     part1b_disk_grid();
-    disk_tail_R1sq(11000.0, 0.6, 0.9, 60);
+    disk_tail_R1sq(11000.0, tail_a, tail_lam, 60);
     part2_cylinder();
     part3_annuli();
     printf("ALL_CERTIFICATES_PASS\n");

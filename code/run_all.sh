@@ -69,7 +69,7 @@ EOF
 )
 
 if [ "${UPDATE_SHA256SUMS:-0}" = "1" ]; then
-    sha256sum cert_graphene_mitbag.c verify_c99.sh crosscheck.py out/cert_graphene_mitbag_O2.txt out/cert_graphene_mitbag_O0.txt out/c99_audit.txt out/crosscheck.txt out/lean_audit.txt > SHA256SUMS
+    sha256sum cert_graphene_mitbag.c verify_c99.sh crosscheck.py run_all.sh out/cert_graphene_mitbag_O2.txt out/cert_graphene_mitbag_O0.txt out/c99_audit.txt out/crosscheck.txt out/lean_audit.txt ../lean/GrapheneDirac.lean ../lean/GrapheneDirac/Core.lean ../lean/lakefile.toml ../lean/lake-manifest.json ../lean/lean-toolchain > SHA256SUMS
 else
     sha256sum -c SHA256SUMS
 fi

@@ -459,7 +459,7 @@ static double part1a_disk_roots(double Kroot) {
     qsort(E, (size_t)ne, sizeof(ev_t), cmp_ev);
 
     iv S_sq = I(0.0);
-    double min_margin = 1e9, min_at_k = 0.0;
+    double min_margin = 1e9, min_at_k = 0.0, min_int_left = 0.0;
     double first_root_lo = (ne > 0) ? (double)E[0].r / SC : Kroot;
     for (long i = 0; i <= ne; i++) {
         double r_left = (i == 0) ? 0.0 : (double)E[i - 1].r / SC;
@@ -477,21 +477,27 @@ static double part1a_disk_roots(double Kroot) {
         iv muR = mulp(I(r_right), I(r_right));
         iv fL = sub(add(mulp(muL, I(0.125)), divp(I(S_sq.lo), muL)), I((double)n));
         iv fR = sub(add(mulp(muR, I(0.125)), divp(I(S_sq.lo), muR)), I((double)n));
-        double m = fL.lo < fR.lo ? fL.lo : fR.lo;
+        double m = fL.lo;
+        double m_k = r_left;
+        if (fR.lo < m) { m = fR.lo; m_k = r_right; }
         iv crit_iv = iv_sqrt_iv(mulp(I(8.0), S_sq));
         if (crit_iv.hi >= muL.lo && crit_iv.lo <= muR.hi) {
             iv gm = sub(iv_sqrt_iv(mulp(I(0.5), S_sq)), I((double)n));
-            if (gm.lo < m) m = gm.lo;
+            if (gm.lo < m) {
+                m = gm.lo;
+                iv k_crit = iv_sqrt_iv(crit_iv);
+                m_k = 0.5 * (k_crit.lo + k_crit.hi);
+            }
         }
         if (!(m > 0.0)) die("part1a margin <= 0");
-        if (m < min_margin) { min_margin = m; min_at_k = r_left; }
+        if (m < min_margin) { min_margin = m; min_at_k = m_k; min_int_left = r_left; }
     }
     {
         char b_m[64], b_r1[64];
         fmt_lo(b_m, sizeof(b_m), min_margin, 1000000000LL, 9, 0);
         fmt_lo(b_r1, sizeof(b_r1), first_root_lo, 10000LL, 4, 0);
-        printf("PART1A DISK ROOTS (0, %s]: 0 roots (margin k^2/8 > 0); [%s, %.0f]: roots=%ld  min((W1_sq-R1_sq)/k^2) >= %s (%a) at k=%.4f  PASS\n",
-               b_r1, b_r1, Kroot, ne, b_m, min_margin, min_at_k);
+        printf("PART1A DISK ROOTS (0, %s]: 0 roots (margin k^2/8 > 0); [%s, %.0f]: roots=%ld  min((W1_sq-R1_sq)/k^2) >= %s (%a) at k~%.5f (interval left endpoint %.4f)  PASS\n",
+               b_r1, b_r1, Kroot, ne, b_m, min_margin, min_at_k, min_int_left);
     }
     free(E);
     return min_margin;
@@ -934,8 +940,12 @@ static iv eval_E_theta(double r_d) {
 
 static void part2_cylinder(void) {
     /* Enclose exact rationals 852515/10^6 and 852522/10^6:
-     * r_lo >= 0.852515 (strictly) and r_hi <= 0.852522 (strictly) so E(r_lo) > 0 and E(r_hi) < 0
-     * strictly certify r_* in (0.852515, 0.852522) and alpha_* = 2*r_* in (1.705030, 1.705044). */
+     * r_lo >= 0.852515 (strictly) and r_hi <= 0.852522 (strictly).
+     * Because E(r) is strictly decreasing, evaluating E(r_lo) and E(r_hi) yields two-sided
+     * enclosures at the binary arguments r_lo, r_hi, and monotonicity transfers the one-sided
+     * lower bound to exact 0.852515 (E(0.852515) >= E(r_lo) > 0) and the one-sided upper bound
+     * to exact 0.852522 (E(0.852522) <= E(r_hi) < 0), certifying r_* in (0.852515, 0.852522)
+     * and alpha_* = 2*r_* in (1.705030, 1.705044). */
     iv r_lo_iv = divp(I(852515.0), I(1000000.0));
     iv r_hi_iv = divp(I(852522.0), I(1000000.0));
     double r_lo = r_lo_iv.hi, r_hi = r_hi_iv.lo;
@@ -948,8 +958,10 @@ static void part2_cylinder(void) {
         fmt_hi(e1h, sizeof(e1h), up(E_lo.hi * 1e5), 1000000000LL, 9, 0);
         fmt_lo(e2l, sizeof(e2l), dn(E_hi.lo * 1e5), 1000000000LL, 9, 0);
         fmt_hi(e2h, sizeof(e2h), up(E_hi.hi * 1e5), 1000000000LL, 9, 0);
-        printf("PART2A CYLINDER E(%.6f) in [%se-05, %se-05]  (%s)\n", 0.852515, e1l, e1h, E_lo.lo > 0.0 ? "PASS >0" : "FAIL");
-        printf("PART2A CYLINDER E(%.6f) in [%se-05, %se-05]  (%s)\n", 0.852522, e2l, e2h, E_hi.hi < 0.0 ? "PASS <0" : "FAIL");
+        printf("PART2A CYLINDER E(r_lo=%a >= 0.852515) in [%se-05, %se-05] => E(0.852515) >= %se-05  (%s)\n",
+               r_lo, e1l, e1h, e1l, E_lo.lo > 0.0 ? "PASS >0" : "FAIL");
+        printf("PART2A CYLINDER E(r_hi=%a <= 0.852522) in [%se-05, %se-05] => E(0.852522) <= %se-05  (%s)\n",
+               r_hi, e2l, e2h, e2h, E_hi.hi < 0.0 ? "PASS <0" : "FAIL");
     }
     if (!(E_lo.lo > 0.0 && E_hi.hi < 0.0)) die("part2a r_star bracket");
     printf("PART2A CRITICAL ASPECT RATIO alpha_* = 2*r_* in [1.705030, 1.705044] (%a, %a)  PASS\n",

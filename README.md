@@ -31,7 +31,7 @@ On x86-64 Linux with `gcc`, `objdump`, Python 3 (`mpmath`), and Lean 4.36.0 (`la
 
 ```bash
 bash code/run_all.sh
-sha256sum -c code/SHA256SUMS
+(cd code && sha256sum -c SHA256SUMS)
 ```
 
 `code/verify_c99.sh` builds `code/cert_graphene_mitbag.c` at `-O2` and `-O0` with `-std=c99 -fno-fast-math -ffp-contract=off -frounding-math -mno-fma -fno-builtin`, audits both binaries for zero FMA, hardware square root, x87, and `libm`, and verifies byte-for-byte identity between `-O0` and `-O2`. The paired control and sabotage modes pass when invoked with arguments `10` (control) and `1..4` (sabotage).
